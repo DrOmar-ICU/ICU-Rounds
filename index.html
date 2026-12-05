@@ -1,0 +1,944 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1b3557">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ICU Rounds">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+body{margin:0;font:14px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+img{max-width:100%}
+[hidden]{display:none!important}
+</style>
+<title>ICU Rounds</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans+Arabic:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: one-column phone app. Bed list -> one patient with five tabs. Saved data shows as read-only text; Edit / Add open fields. Large tap targets for gloved use. */
+:root{
+  --bg:#edf1f6; --surface:#ffffff; --ink:#112034; --muted:#56667a; --line:#d2dbe6; --field:#f5f8fc;
+  --head:#1b3557; --accent:#1d6db3; --on-accent:#ffffff;
+  --ok:#1b7a4b; --ok-bg:#ddf2e6; --warn:#8f5700; --warn-bg:#fcebc6; --danger:#b3261e; --danger-bg:#fbe3e1;
+  --r:10px;
+  --ui:'IBM Plex Sans','IBM Plex Sans Arabic',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --num:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0c1520; --surface:#142133; --ink:#e6eef8; --muted:#9aaec3; --line:#273a52; --field:#0e1a2a;
+    --head:#a8cbf0; --accent:#58a6ec; --on-accent:#07121f;
+    --ok:#5fd09a; --ok-bg:#12372a; --warn:#f0c26a; --warn-bg:#3b2d0e; --danger:#ff8f86; --danger-bg:#431a18;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0c1520; --surface:#142133; --ink:#e6eef8; --muted:#9aaec3; --line:#273a52; --field:#0e1a2a;
+  --head:#a8cbf0; --accent:#58a6ec; --on-accent:#07121f;
+  --ok:#5fd09a; --ok-bg:#12372a; --warn:#f0c26a; --warn-bg:#3b2d0e; --danger:#ff8f86; --danger-bg:#431a18;
+  color-scheme:dark;
+}
+:root[data-accent="teal"]{--accent:#0b7a75;--head:#0f3f3c;--on-accent:#ffffff}
+@media (prefers-color-scheme: dark){:root[data-accent="teal"]:not([data-theme="light"]){--accent:#4fd1c5;--head:#9be7df;--on-accent:#06201e}}
+:root[data-accent="teal"][data-theme="dark"]{--accent:#4fd1c5;--head:#9be7df;--on-accent:#06201e}
+:root[data-accent="green"]{--accent:#2f7d32;--head:#1d4a20;--on-accent:#ffffff}
+@media (prefers-color-scheme: dark){:root[data-accent="green"]:not([data-theme="light"]){--accent:#6fcf74;--head:#b4e8b6;--on-accent:#07200a}}
+:root[data-accent="green"][data-theme="dark"]{--accent:#6fcf74;--head:#b4e8b6;--on-accent:#07200a}
+:root[data-accent="purple"]{--accent:#6741d9;--head:#3b2a7a;--on-accent:#ffffff}
+@media (prefers-color-scheme: dark){:root[data-accent="purple"]:not([data-theme="light"]){--accent:#a78bfa;--head:#d3c5ff;--on-accent:#140a2e}}
+:root[data-accent="purple"][data-theme="dark"]{--accent:#a78bfa;--head:#d3c5ff;--on-accent:#140a2e}
+:root[data-accent="slate"]{--accent:#475569;--head:#1e293b;--on-accent:#ffffff}
+@media (prefers-color-scheme: dark){:root[data-accent="slate"]:not([data-theme="light"]){--accent:#94a3b8;--head:#cbd5e1;--on-accent:#0b1220}}
+:root[data-accent="slate"][data-theme="dark"]{--accent:#94a3b8;--head:#cbd5e1;--on-accent:#0b1220}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--ui);font-size:16px;line-height:1.45;padding-block:0;-webkit-text-size-adjust:100%}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--surface);z-index:10}
+.wrap{max-width:640px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.page{padding-block:6px 110px}
+
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--surface);border-bottom:1px solid var(--line)}
+.bar-in{display:flex;align-items:center;gap:10px;min-height:58px}
+.bar-in h1{flex:1;min-width:0;margin:0;font-size:18px;font-weight:600;color:var(--head);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.saved{font-size:12px;color:var(--muted);white-space:nowrap}
+.tabs{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:none;min-height:48px;padding:0 14px;white-space:nowrap;border:0;border-bottom:3px solid transparent;background:none;font:inherit;font-weight:500;color:var(--muted);cursor:pointer}
+.tab[aria-selected="true"]{color:var(--head);border-bottom-color:var(--accent)}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 16px;border-radius:var(--r);border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-weight:500;text-decoration:none;cursor:pointer}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.btn.danger,.btn.armed{color:var(--danger);border-color:var(--danger)}
+.btn.ghost{border-color:transparent;background:transparent;color:var(--accent);padding:0 10px}
+.btn.ghost.armed{color:var(--danger)}
+.btn.sm{min-height:40px;padding:0 14px}
+.btn.wide{width:100%}
+:is(.btn,.tab,.q,.pt,summary,input,select,textarea):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.date{margin:14px 2px 8px;color:var(--muted);font-size:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-block:12px}
+.sec{margin:0 0 12px;font-size:12px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--head);display:flex;align-items:center;justify-content:space-between;gap:8px}
+.stack{display:flex;flex-direction:column;gap:12px}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.span2{grid-column:1/-1}
+.f{display:flex;flex-direction:column;gap:4px;min-width:0}
+.f>span,.lbl{font-size:12px;font-weight:500;color:var(--muted)}
+input,select,textarea{width:100%;min-width:0;min-height:46px;padding:10px 12px;font:inherit;font-size:16px;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:8px}
+textarea{min-height:92px;resize:vertical;line-height:1.45}
+.n{font-family:var(--num);font-weight:500}
+.chk{display:flex;align-items:center;gap:10px;min-height:46px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--field);cursor:pointer}
+.chk:has(input:checked){border-color:var(--accent)}
+.chk input{width:22px;height:22px;min-height:0;flex:none;accent-color:var(--accent)}
+.gcs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:10px;align-items:end}
+.tot{min-height:46px;display:flex;align-items:center;justify-content:center;padding:0 12px;border-radius:8px;border:1px solid var(--line);font-family:var(--num);font-weight:500;color:var(--head);white-space:nowrap}
+.daterow{display:flex;gap:8px}
+.daterow input{flex:1}
+
+.pt{display:flex;align-items:center;gap:14px;padding:12px 14px;margin-block:10px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);color:inherit;text-decoration:none}
+.bed{flex:none;min-width:54px;height:54px;padding:0 6px;border-radius:10px;background:var(--head);color:var(--surface);display:grid;place-items:center;font-family:var(--num);font-weight:500;font-size:20px}
+.pt .m{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.pt .m strong{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pt .m small{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip{display:inline-flex;align-items:center;width:max-content;font-size:12px;font-weight:600;padding:3px 9px;border-radius:999px;letter-spacing:0;text-transform:none}
+.chip.ok{background:var(--ok-bg);color:var(--ok)}
+.chip.warn{background:var(--warn-bg);color:var(--warn)}
+.chip.acc{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--head)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.empty{padding:22px 16px;text-align:center}
+.empty p{margin:0 0 14px;color:var(--muted)}
+.foot{margin:22px 2px 0;font-size:13px;color:var(--muted)}
+.note{margin-block:12px;padding:12px 14px;border-radius:var(--r);background:var(--warn-bg);color:var(--warn);font-size:14px}
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--surface);border-top:1px solid var(--line);padding-top:10px;padding-bottom:calc(10px + env(safe-area-inset-bottom,0px))}
+
+.wk{display:flex;align-items:center;gap:10px;margin-top:14px}
+.wk .btn{flex:none;width:48px;padding:0;font-size:20px}
+.wk-l{flex:1;text-align:center;display:flex;flex-direction:column}
+.wk-l small{color:var(--muted)}
+details.day{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);margin-block:10px}
+summary{list-style:none;display:flex;align-items:center;gap:10px;min-height:60px;padding:8px 14px;cursor:pointer}
+summary::-webkit-details-marker{display:none}
+.dn{display:flex;flex-direction:column;flex:none;min-width:84px}
+.dn span{font-size:13px;color:var(--muted)}
+.pv{flex:1;min-width:0;color:var(--muted);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dot{flex:none;width:10px;height:10px;border-radius:50%;border:2px solid var(--line)}
+.dot.on{background:var(--ok);border-color:var(--ok)}
+.day-body{padding:0 14px 14px;display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--line);padding-top:12px}
+.qs{display:flex;flex-wrap:wrap;gap:6px}
+.q{min-height:38px;padding:0 13px;border-radius:999px;border:1px solid var(--line);background:var(--field);color:var(--head);font:inherit;font-size:14px;font-weight:500;cursor:pointer}
+.confirm{display:flex;gap:10px;margin-top:10px}
+.confirm .btn{flex:1}
+.msg{min-height:20px;margin:8px 0 0;font-size:14px;color:var(--muted)}
+p.hint{margin:0 0 12px;color:var(--muted);font-size:14px}
+.none{margin:0 0 12px;color:var(--muted);font-size:14px}
+
+/* entries, read-only values */
+.ent{border:1px solid var(--line);border-radius:8px;padding:12px;background:var(--field);display:flex;flex-direction:column;gap:10px;margin-bottom:12px}
+.ent input,.ent select,.ent textarea{background:var(--surface)}
+.enthead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.enthead .lbl{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--ink);font-weight:600}
+.acts{display:flex;gap:2px;flex:none}
+.kv{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px}
+.it{min-width:0}
+.it .k{font-size:12px;font-weight:500;color:var(--muted);margin-bottom:1px}
+.val{white-space:pre-wrap;overflow-wrap:anywhere;min-width:0}
+.val.dim{color:var(--muted)}
+.editbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px}
+.editbar .date{margin:0}
+.fbtn{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;min-height:46px;padding:4px 10px;text-align:center;border:1px solid var(--line);border-radius:var(--r);background:var(--surface);color:var(--ink);font-weight:500;cursor:pointer}
+.fbtn input{position:absolute;inset:0;width:100%;height:100%;min-height:0;opacity:0;cursor:pointer;padding:0;border:0;font-size:100px}
+.pt{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+#sheet{position:fixed;inset:0;z-index:60;display:flex;align-items:flex-end;justify-content:center}
+#sheet[hidden]{display:none}
+.sheet-bg{position:absolute;inset:0;background:rgba(0,0,0,.5)}
+.sheet-box{position:relative;width:100%;max-width:640px;background:var(--surface);color:var(--ink);border-radius:16px 16px 0 0;border-top:1px solid var(--line);padding:20px 16px calc(20px + env(safe-area-inset-bottom,0px))}
+.sheet-box h2{margin:0 0 8px;font-size:18px;color:var(--head)}
+.sheet-box p{margin:0 0 14px;color:var(--muted)}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.seg .btn[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.sws{display:flex;flex-wrap:wrap;gap:12px}
+.swb{display:flex;flex-direction:column;align-items:center;gap:4px;border:0;background:none;color:var(--muted);font:inherit;font-size:12px;cursor:pointer;padding:0;min-width:56px}
+.sw{width:44px;height:44px;border-radius:50%;border:2px solid var(--line);display:block}
+.swb[aria-pressed="true"] .sw{outline:3px solid var(--ink);outline-offset:2px}
+.swb[aria-pressed="true"]{color:var(--ink);font-weight:600}
+.pics{display:flex;flex-direction:column;gap:14px}
+.pic{display:flex;gap:12px;align-items:flex-start}
+.pic .side{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.thumbs{display:flex;flex-wrap:wrap;gap:10px;margin-top:2px}
+.thw{display:flex;flex-direction:column;align-items:center;gap:2px}
+.th{width:92px;height:92px;object-fit:cover;border-radius:8px;border:1px solid var(--line);background:var(--field);cursor:zoom-in;display:block}
+.th.miss{cursor:default;font-size:11px;color:var(--muted)}
+#lb{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.94);overflow:auto;padding:64px 8px 28px;display:flex;align-items:flex-start;justify-content:center}
+#lb[hidden]{display:none}
+#lb img{max-width:100%;height:auto;touch-action:pinch-zoom pan-x pan-y}
+#lb .btn{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));right:max(8px,env(safe-area-inset-right,0px))}
+@media (prefers-reduced-motion:no-preference){.pt,.btn,.tab{transition:border-color .15s,background-color .15s}}
+</style>
+
+
+</head>
+<body>
+<div id="app"></div>
+<div id="sheet" hidden></div>
+<div id="lb" hidden><button class="btn" type="button">Close</button><img id="lbi" alt="Photo"></div>
+
+<script>
+(function(){
+'use strict';
+var KEY='icu-rounds-v1';
+var SYS=['CNS','Resp','CVS','Renal','GI','Labs','Micro'];
+var PROCS=[['us','Ultrasound (US)'],['echo','Echocardiography (Echo Study)'],['ct','CT Scan & MRI'],['bronch','Bronchoscopy'],['cxr','Chest X-Ray (CXR)'],['dvt','DVT Screen (Doppler / Assessment)'],['osd','OSD (Ophthalmic / Special Diagnostic)']];
+var PMH=[['htn','HTN'],['dm','DM'],['ihd','IHD / Heart Failure'],['ckd','CKD'],['copd','COPD / Asthma'],['stroke','Stroke']];
+var CX=[['blood','Blood culture','blood'],['sputum','Sputum culture','sputum'],['urine','Urine culture','urine']];
+var app=document.getElementById('app');
+var db={v:1,patients:[]}, storageOK=true, cur=null, tab='adm', wk=null, view='list';
+var confirmDel=false, restoreArmed=false, armed=null, ed={}, pendingEdit=null, openDays={}, manage=false;
+
+/* ---------- photos: stored on this phone in IndexedDB, shrunk before saving ---------- */
+var idb=null, urls=[], imgErr='';
+function idbOpen(){
+  return new Promise(function(res){
+    if(idb)return res(idb);
+    try{
+      var r=indexedDB.open('icu-rounds-img',1);
+      r.onupgradeneeded=function(){r.result.createObjectStore('imgs')};
+      r.onsuccess=function(){idb=r.result;res(idb)};
+      r.onerror=function(){res(null)};
+    }catch(e){res(null)}
+  });
+}
+function imgPut(id,blob){
+  return idbOpen().then(function(d){return new Promise(function(res){
+    if(!d)return res(false);
+    try{var t=d.transaction('imgs','readwrite');t.objectStore('imgs').put(blob,id);t.oncomplete=function(){res(true)};t.onerror=t.onabort=function(){res(false)}}catch(e){res(false)}
+  })});
+}
+function imgGet(id){
+  return idbOpen().then(function(d){return new Promise(function(res){
+    if(!d)return res(null);
+    try{var q=d.transaction('imgs','readonly').objectStore('imgs').get(id);q.onsuccess=function(){res(q.result||null)};q.onerror=function(){res(null)}}catch(e){res(null)}
+  })});
+}
+function imgDel(id){
+  return idbOpen().then(function(d){if(!d)return;try{d.transaction('imgs','readwrite').objectStore('imgs').delete(id)}catch(e){}});
+}
+function shrink(file){
+  return new Promise(function(res){
+    var u=URL.createObjectURL(file),im=new Image();
+    im.onload=function(){
+      var w=im.naturalWidth,hh=im.naturalHeight,k=Math.min(1,1600/Math.max(w,hh)),c=document.createElement('canvas');
+      c.width=Math.max(1,Math.round(w*k));c.height=Math.max(1,Math.round(hh*k));
+      c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+      c.toBlob(function(b){URL.revokeObjectURL(u);res(b||file)},'image/jpeg',0.8);
+    };
+    im.onerror=function(){URL.revokeObjectURL(u);res(null)};
+    im.src=u;
+  });
+}
+function purge(p){(p.inv||[]).forEach(function(e){(e.imgs||[]).forEach(imgDel)})}
+function hydrate(){
+  var ims=app.querySelectorAll('img[data-img]');
+  for(var i=0;i<ims.length;i++)(function(im){
+    imgGet(im.dataset.img).then(function(b){
+      if(!im.isConnected)return;
+      if(b){var u=URL.createObjectURL(b);urls.push(u);im.onerror=function(){im.classList.add('miss');im.alt='Cannot display this photo'};im.src=u}
+      else{im.classList.add('miss');im.alt='Photo is not on this phone'}
+    });
+  })(ims[i]);
+}
+
+/* ---------- appearance (colors) ---------- */
+var UIKEY='icu-rounds-ui', ui={mode:'auto',accent:'blue',custom:'#1d6db3'}, themeSetByUs=false;
+var SWATCH=[['blue','Blue','#1d6db3'],['teal','Teal','#0b7a75'],['green','Green','#2f7d32'],['purple','Purple','#6741d9'],['slate','Slate','#475569']];
+function loadUI(){try{var o=JSON.parse(localStorage.getItem(UIKEY)||'null');if(o&&typeof o==='object'){if(/^(auto|light|dark)$/.test(o.mode))ui.mode=o.mode;if(typeof o.accent==='string')ui.accent=o.accent;if(/^#[0-9a-f]{6}$/i.test(o.custom||''))ui.custom=o.custom}}catch(e){}}
+function saveUI(){try{localStorage.setItem(UIKEY,JSON.stringify(ui))}catch(e){}}
+function lum(hex){var c=[1,3,5].map(function(i){var v=parseInt(hex.substr(i,2),16)/255;return v<=0.03928?v/12.92:Math.pow((v+0.055)/1.055,2.4)});return 0.2126*c[0]+0.7152*c[1]+0.0722*c[2]}
+function applyUI(){
+  var r=document.documentElement;
+  if(ui.mode==='light'||ui.mode==='dark'){r.setAttribute('data-theme',ui.mode);themeSetByUs=true}
+  else if(themeSetByUs){r.removeAttribute('data-theme');themeSetByUs=false}
+  r.removeAttribute('data-accent');
+  ['--accent','--on-accent','--head'].forEach(function(v){r.style.removeProperty(v)});
+  if(ui.accent==='custom'){
+    r.style.setProperty('--accent',ui.custom);
+    r.style.setProperty('--on-accent',lum(ui.custom)>0.4?'#0b1220':'#ffffff');
+    r.style.setProperty('--head','color-mix(in srgb, '+ui.custom+' 60%, var(--ink))');
+  }else if(ui.accent!=='blue'){r.setAttribute('data-accent',ui.accent)}
+}
+function appearanceCard(){
+  function seg(m,l){return '<button class="btn" type="button" data-act="mode" data-mode="'+m+'" aria-pressed="'+(ui.mode===m)+'">'+l+'</button>'}
+  return '<section class="card"><h2 class="sec">Colors</h2><div class="stack">'+
+    '<div><div class="lbl" style="margin-bottom:6px">Screen</div><div class="seg">'+seg('auto','Auto')+seg('light','Light')+seg('dark','Dark')+'</div></div>'+
+    '<div><div class="lbl" style="margin-bottom:6px">Main color</div><div class="sws">'+
+      SWATCH.map(function(x){return '<button class="swb" type="button" data-act="accent" data-accent="'+x[0]+'" aria-pressed="'+(ui.accent===x[0])+'"><span class="sw" style="background:'+x[2]+'"></span>'+x[1]+'</button>'}).join('')+
+      '<button class="swb" type="button" data-act="accent" data-accent="custom" aria-pressed="'+(ui.accent==='custom')+'"><span class="sw" style="background:'+h(ui.custom)+'"></span>Custom</button>'+
+    '</div></div>'+
+    '<label class="f"><span>Pick your own color</span><input type="color" id="cc" value="'+h(ui.custom)+'" style="height:46px;padding:4px"></label>'+
+  '</div></section>';
+}
+
+/* ---------- helpers ---------- */
+function h(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function pad(n){return String(n).padStart(2,'0')}
+function iso(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
+function todayISO(){return iso(new Date())}
+function fromISO(s){var a=s.split('-').map(Number);return new Date(a[0],a[1]-1,a[2])}
+function addDays(d,n){var x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()+n);return x}
+function weekStart(d){var x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()-((x.getDay()+1)%7));return x}
+function fmtShort(d){return d.toLocaleDateString('en-GB',{day:'numeric',month:'short'})}
+function fmtDate(s){if(!s)return '';var d=fromISO(s);return isNaN(d)?s:d.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})}
+function fmtAt(ts){return new Date(ts).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}
+function fmtDT(s){if(!s)return '';if(/T00:00$/.test(s))return fmtDate(s.slice(0,10));var d=new Date(s);return isNaN(d)?s:d.toLocaleString('en-GB',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})}
+function uid(){return 'e'+Date.now().toString(36)+Math.random().toString(36).slice(2,5)}
+function getPath(o,p){return p.split('.').reduce(function(a,k){return a==null?a:a[k]},o)}
+function setPath(o,p,v){var ks=p.split('.'),a=o;for(var i=0;i<ks.length-1;i++){if(a[ks[i]]==null)a[ks[i]]={};a=a[ks[i]]}a[ks[ks.length-1]]=v}
+function P(){for(var i=0;i<db.patients.length;i++)if(db.patients[i].id===cur)return db.patients[i];return null}
+function ttl(p){return 'Bed '+(p.bed||'–')+' · '+(p.name||'Unnamed')}
+function T(s){return (s||'').trim()}
+function newPatient(extra){
+  var p={id:'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),bed:'',name:'',age:'',sex:'',admitAt:'',cause:'',specialty:'',consultant:'',pmh:{},pmhOther:'',surgHx:'',nkda:false,allergies:'',vitals:{},notes:'',plog:[],inv:[],days:{},sepsis:{},abx:[],plan:'',created:Date.now(),updated:Date.now()};
+  if(extra)for(var k in extra)p[k]=extra[k];
+  return p;
+}
+/* bring older saved data up to the current shape */
+function fix(o){
+  (o.patients||[]).forEach(function(p){
+    if(!Array.isArray(p.plog)){
+      p.plog=[];
+      if(p.procs){PROCS.forEach(function(x){var e=p.procs[x[0]];if(e&&(e.date||T(e.find)))p.plog.push({id:uid(),type:x[0],date:e.date||'',find:e.find||''})})}
+    }
+    delete p.procs;
+    if(!p.days)p.days={};
+    if(!Array.isArray(p.inv))p.inv=[];
+    if(!p.sepsis)p.sepsis={};
+    if(!Array.isArray(p.abx))p.abx=[];
+  });
+  return o;
+}
+
+/* ---------- storage ---------- */
+function load(){
+  try{
+    localStorage.setItem('__t','1');localStorage.removeItem('__t');
+    var s=localStorage.getItem(KEY);
+    if(s){var o=JSON.parse(s);if(o&&Array.isArray(o.patients))db=fix(o)}
+  }catch(e){storageOK=false}
+}
+var st=null;
+function setSaved(t){var s=document.getElementById('sv');if(s)s.textContent=t}
+function persist(){
+  try{localStorage.setItem(KEY,JSON.stringify(db));storageOK=true;setSaved('Saved')}
+  catch(e){storageOK=false;setSaved('Not saved')}
+}
+function save(){setSaved('Saving…');clearTimeout(st);st=setTimeout(persist,350)}
+function flush(){clearTimeout(st);persist()}
+window.addEventListener('pagehide',flush);
+document.addEventListener('visibilitychange',function(){if(document.hidden)flush()});
+
+/* ---------- field builders (edit mode) ---------- */
+function inp(k,label,o){
+  o=o||{};var p=P(),v=getPath(p,k);
+  return '<label class="f"><span>'+label+'</span><input data-k="'+k+'" type="'+(o.type||'text')+'" value="'+h(v==null?'':v)+'"'+(o.attrs?' '+o.attrs:'')+'></label>';
+}
+function area(k,label,rows,id){
+  var v=getPath(P(),k);
+  return '<label class="f"><span>'+label+'</span><textarea data-k="'+k+'" dir="auto" rows="'+(rows||3)+'"'+(id?' id="'+id+'"':'')+'>\n'+h(v==null?'':v)+'</textarea></label>';
+}
+function chk(k,label){
+  var v=getPath(P(),k);
+  return '<label class="chk"><input type="checkbox" data-k="'+k+'"'+(v?' checked':'')+'><span>'+label+'</span></label>';
+}
+function sel(k,label,opts){
+  var v=getPath(P(),k)||'';
+  return '<label class="f"><span>'+label+'</span><select data-k="'+k+'">'+opts.map(function(o){return '<option value="'+h(o[0])+'"'+(String(o[0])===String(v)?' selected':'')+'>'+h(o[1])+'</option>'}).join('')+'</select></label>';
+}
+function gcsTotal(v){
+  v=v||{};var e=+v.e,vv=+v.v,m=+v.m;
+  return (e&&vv&&m)?(e+vv+m)+' / 15':'– / 15';
+}
+/* ---------- read-only builders (view mode) ---------- */
+function item(label,val,span){
+  if(val===''||val==null)return '';
+  return '<div class="it'+(span?' span2':'')+'"><div class="k">'+label+'</div><div class="val" dir="auto">'+h(val)+'</div></div>';
+}
+function kv(inner){return inner?'<div class="kv">'+inner+'</div>':'<p class="none" style="margin:0">Nothing entered.</p>'}
+function editBtn(key,label){return '<button class="btn sm" data-act="edit" data-ed="'+key+'">'+(label||'Edit')+'</button>'}
+function doneBtn(key,wide){return '<button class="btn primary'+(wide?' wide':' sm')+'" data-act="done" data-ed="'+key+'">Done</button>'}
+function rmBtn(list,i){return '<button class="btn ghost sm" data-act="rm" data-list="'+list+'" data-i="'+i+'">Remove</button>'}
+
+/* ---------- list page ---------- */
+function pageList(){
+  var ps=db.patients.slice().sort(function(a,b){
+    return ((parseFloat(a.bed)||1e9)-(parseFloat(b.bed)||1e9))||String(a.name||'').localeCompare(String(b.name||''));
+  });
+  var t=todayISO();
+  var dateStr=new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  var cards=ps.map(function(p){
+    var d=p.days&&p.days[t];
+    var done=d&&(T(d.a)||T(d.r));
+    var meta=[p.age?p.age:'',p.sex?(p.sex==='Male'?'M':'F'):''].filter(Boolean).join(' · ');
+    return (manage?'<div class="pt">':'<a class="pt" href="#pt-'+p.id+'">')+'<div class="bed">'+h(p.bed||'–')+'</div><div class="m"><strong dir="auto">'+h(p.name||'Unnamed')+(meta?' <span style="font-weight:400;color:var(--muted)">· '+h(meta)+'</span>':'')+'</strong><small dir="auto">'+h(p.cause||'No diagnosis entered')+'</small></div>'+
+      (manage?'<button class="btn danger sm" data-act="rm-pt" data-id="'+p.id+'">Delete</button></div>':'<span class="chip '+(done?'ok':'warn')+'">'+(done?'Today done':'Today open')+'</span></a>');
+  }).join('');
+  var empty='<div class="card empty"><p>No patients yet. Each patient gets an admission page, a procedures log, a day-by-day assessment sheet, septic screen and a plan.</p><button class="btn" data-act="example">Load an example patient</button></div>';
+  return '<div class="top"><div class="wrap bar-in"><h1>ICU Rounds</h1>'+(db.patients.length?'<button class="btn'+(manage?' primary':'')+'" data-act="manage">'+(manage?'Done':'Manage')+'</button>':'')+'<a class="btn" href="#backup">Settings</a></div></div>'+
+    '<main class="wrap page">'+
+    (storageOK?'':'<div class="note">This browser is not keeping data between visits. Copy a backup after each round.</div>')+
+    '<p class="date">'+h(dateStr)+' · '+ps.length+' patient'+(ps.length===1?'':'s')+'</p>'+
+    (ps.length?cards:empty)+
+    '<p class="foot">Patient data is saved in this browser on this phone only. Use bed number or initials instead of full names. Press and hold a patient to delete them.</p>'+
+    '</main>'+
+    '<div class="dock"><div class="wrap"><button class="btn primary wide" data-act="add">Add patient</button></div></div>';
+}
+
+/* ---------- admission ---------- */
+function admView(p){
+  var v=p.vitals||{},pm=p.pmh||{};
+  var pn=p.pmhNotes||{};
+  function pmhRow(label,key){var nt=T(pn[key]);return '<div><span class="chip acc">'+label+'</span>'+(nt?'<div class="val" dir="auto" style="margin-top:4px"><span class="k" style="display:block">Treatment before admission</span>'+h(nt)+'</div>':'')+'</div>'}
+  var chips=PMH.filter(function(x){return pm[x[0]]}).map(function(x){return pmhRow(x[1],x[0])});
+  if(pm.other)chips.push(pmhRow('Other'+(T(p.pmhOther)?': '+h(T(p.pmhOther)):''),'other'));
+  var bp=(v.sys||v.dia)?(v.sys||'–')+' / '+(v.dia||'–')+' mmHg':'';
+  var gcs=(v.e&&v.v&&v.m)?'E'+v.e+' V'+v.v+' M'+v.m+' = '+(+v.e+ +v.v+ +v.m)+' / 15':'';
+  var airway=v.airway==='spont'?'Spontaneous':v.airway==='vent'?'Intubated / Vent'+(T(v.ventMode)?' ('+T(v.ventMode)+')':''):'';
+  var sg=[p.sex,p.age?p.age+' y':''].filter(Boolean).join(' · ');
+  var allergyBlock=(p.nkda||T(p.allergies))?'<div class="it span2"><div class="k">Allergies</div><div class="chips">'+(p.nkda?'<span class="chip ok">NKDA</span>':'')+(T(p.allergies)?'<span class="val" dir="auto">'+h(T(p.allergies))+'</span>':'')+'</div></div>':'';
+  return ''+
+  '<div class="editbar"><p class="date">Admission record</p>'+editBtn('adm')+'</div>'+
+  '<section class="card"><h2 class="sec">1. Patient &amp; admission</h2>'+kv(
+    item('Bed no.',p.bed)+item('Age / gender',sg)+item('Patient',p.name,true)+item('Admitted',fmtDT(p.admitAt),true)+item('Cause of admission',p.cause,true)+item('Attending specialty',p.specialty)+item('Consultant / physician',p.consultant)
+  )+'</section>'+
+  '<section class="card"><h2 class="sec">2. Past medical &amp; surgical history</h2>'+
+    ((chips.length||T(p.surgHx)||allergyBlock)?
+      (chips.length?'<div class="it" style="margin-bottom:12px"><div class="k">Past medical history</div><div class="stack" style="gap:12px;margin-top:6px">'+chips.join('')+'</div></div>':'')+
+      ((T(p.surgHx)||allergyBlock)?kv(item('Past surgical history',T(p.surgHx),true)+allergyBlock):'')
+    :'<p class="none" style="margin:0">Nothing entered.</p>')+
+  '</section>'+
+  '<section class="card"><h2 class="sec">3. Baseline vitals &amp; neuro</h2>'+kv(
+    item('BP',bp,true)+item('HR',v.hr?v.hr+' bpm':'')+item('RR',v.rr?v.rr+' /min':'')+item('SpO₂',v.spo2?v.spo2+' %':'')+item('Temp',v.temp?v.temp+' °C':'')+item('GCS',gcs,true)+item('Airway',airway,true)+item('Admission clinical notes',T(p.notes),true)
+  )+'</section>';
+}
+function admEdit(p){
+  var v=p.vitals||{};
+  var pmh=PMH.map(function(x){return chk('pmh.'+x[0],x[1])}).join('')+chk('pmh.other','Other');
+  var pmhn=PMH.map(function(x){return '<div id="pmhn-'+x[0]+'"'+((p.pmh&&p.pmh[x[0]])?'':' hidden')+'>'+area('pmhNotes.'+x[0],x[1]+': treatment used before admission',2)+'</div>'}).join('');
+  var pmhnOther='<div id="pmhn-other"'+((p.pmh&&p.pmh.other)?'':' hidden')+'>'+area('pmhNotes.other','Other: treatment used before admission',2)+'</div>';
+  return ''+
+  '<div class="editbar"><p class="date">Editing admission record</p>'+doneBtn('adm')+'</div>'+
+  '<section class="card"><h2 class="sec">1. Patient &amp; admission</h2><div class="g2">'+
+    inp('bed','Bed no.',{attrs:'inputmode="numeric" class="n" autocomplete="off"'})+
+    inp('age','Age',{attrs:'inputmode="numeric" class="n" autocomplete="off"'})+
+    '<div class="span2">'+inp('name','Patient name or initials',{attrs:'dir="auto" autocomplete="off"'})+'</div>'+
+    sel('sex','Gender',[['','—'],['Male','Male'],['Female','Female']])+
+    '<div></div>'+
+    '<div class="span2">'+inp('admitAt','Admission date &amp; time',{type:'datetime-local'})+'</div>'+
+    '<div class="span2">'+inp('cause','Cause of admission',{attrs:'dir="auto"'})+'</div>'+
+    inp('specialty','Attending specialty',{attrs:'dir="auto"'})+
+    inp('consultant','Consultant / physician',{attrs:'dir="auto"'})+
+  '</div></section>'+
+  '<section class="card"><h2 class="sec">2. Past medical &amp; surgical history</h2><div class="stack">'+
+    '<div><div class="lbl" style="margin-bottom:6px">Past medical history</div><div class="g2">'+pmh+'</div></div>'+
+    pmhn+
+    inp('pmhOther','Other (specify)',{attrs:'dir="auto"'})+
+    pmhnOther+
+    area('surgHx','Past surgical history',2)+
+    '<div class="g2">'+chk('nkda','NKDA')+'<div></div></div>'+
+    inp('allergies','Known allergies',{attrs:'dir="auto"'})+
+  '</div></section>'+
+  '<section class="card"><h2 class="sec">3. Baseline vitals &amp; neuro</h2><div class="stack">'+
+    '<div class="g2">'+
+      '<div class="span2"><div class="lbl" style="margin-bottom:4px">BP (mmHg)</div><div class="g2">'+
+        inp('vitals.sys','Systolic',{attrs:'inputmode="numeric" class="n"'})+inp('vitals.dia','Diastolic',{attrs:'inputmode="numeric" class="n"'})+'</div></div>'+
+      inp('vitals.hr','HR (bpm)',{attrs:'inputmode="numeric" class="n"'})+
+      inp('vitals.rr','RR (/min)',{attrs:'inputmode="numeric" class="n"'})+
+      inp('vitals.spo2','SpO₂ (%)',{attrs:'inputmode="numeric" class="n"'})+
+      inp('vitals.temp','Temp (°C)',{attrs:'inputmode="decimal" class="n"'})+
+    '</div>'+
+    '<div><div class="lbl" style="margin-bottom:4px">GCS</div><div class="gcs">'+
+      sel('vitals.e','E',[['','–'],['1','1'],['2','2'],['3','3'],['4','4']])+
+      sel('vitals.v','V',[['','–'],['1','1'],['2','2'],['3','3'],['4','4'],['5','5']])+
+      sel('vitals.m','M',[['','–'],['1','1'],['2','2'],['3','3'],['4','4'],['5','5'],['6','6']])+
+      '<div class="tot" id="gcs">'+gcsTotal(v)+'</div></div></div>'+
+    '<div><div class="lbl" style="margin-bottom:6px">Airway</div><div class="g2">'+
+      '<label class="chk"><input type="radio" name="airway" data-k="vitals.airway" value="spont"'+(v.airway==='spont'?' checked':'')+'><span>Spontaneous</span></label>'+
+      '<label class="chk"><input type="radio" name="airway" data-k="vitals.airway" value="vent"'+(v.airway==='vent'?' checked':'')+'><span>Intubated / Vent</span></label></div></div>'+
+    '<div id="ventmode"'+(v.airway==='vent'?'':' hidden')+'>'+inp('vitals.ventMode','Vent mode',{attrs:'dir="auto"'})+'</div>'+
+    area('notes','Admission clinical notes',4)+
+  '</div></section>'+
+  '<section class="card"><h2 class="sec">Patient record</h2>'+
+    (confirmDel
+      ? '<p class="hint">Delete this patient and all of their entries? This cannot be undone.</p><div class="confirm"><button class="btn" data-act="del-cancel">Cancel</button><button class="btn danger" data-act="del-yes">Delete</button></div>'
+      : '<button class="btn danger wide" data-act="del">Delete this patient…</button>')+
+  '</section>'+
+  '<button class="btn primary wide" data-act="done" data-ed="adm">Done</button>';
+}
+function tabAdm(p){return ed.adm?admEdit(p):admView(p)}
+
+/* ---------- procedures: a dated log, many entries per procedure ---------- */
+function tabProc(p){
+  var out='<p class="date">Weekly interventions &amp; procedures log. Add a new entry each time a study is repeated; earlier ones stay.</p>';
+  var log=p.plog||[];
+  PROCS.forEach(function(x){
+    var items=[];
+    log.forEach(function(e,i){if(e.type===x[0])items.push({e:e,i:i})});
+    items.sort(function(a,b){return String(b.e.date||'9999').localeCompare(String(a.e.date||'9999'))});
+    out+='<section class="card"><h2 class="sec"><span>'+x[1]+'</span>'+(items.length?'<span class="chip acc">'+items.length+' on record</span>':'')+'</h2>';
+    if(!items.length)out+='<p class="none">Nothing recorded yet.</p>';
+    items.forEach(function(o){
+      var e=o.e,key='plog.'+e.id,base='plog.'+o.i;
+      if(ed[key]){
+        out+='<div class="ent"><div class="enthead"><span class="lbl">Editing entry</span>'+doneBtn(key)+'</div>'+
+          '<div class="f"><span>Date performed</span><div class="daterow"><input type="date" data-k="'+base+'.date" value="'+h(e.date||'')+'"><button class="btn" data-act="today" data-k="'+base+'.date">Today</button></div></div>'+
+          area(base+'.find','Key findings / results summary',4)+'</div>';
+      }else{
+        out+='<div class="ent"><div class="enthead"><span class="lbl n">'+(e.date?fmtDate(e.date):'No date')+'</span><span class="acts">'+editBtn(key)+rmBtn('plog',o.i)+'</span></div>'+
+          '<div class="val'+(T(e.find)?'':' dim')+'" dir="auto">'+(T(e.find)?h(T(e.find)):'No findings written.')+'</div></div>';
+      }
+    });
+    out+='<button class="btn wide" data-act="add-proc" data-type="'+x[0]+'">+ Add new entry</button></section>';
+  });
+  return out;
+}
+
+/* ---------- daily assessment ---------- */
+function tabDaily(p){
+  if(!wk)wk=iso(weekStart(new Date()));
+  var s=fromISO(wk), e=addDays(s,6), t=todayISO(), nowWk=iso(weekStart(new Date()));
+  var out='<div class="wk"><button class="btn" data-act="wk-prev" aria-label="Previous week">‹</button><div class="wk-l"><strong>'+fmtShort(s)+' – '+fmtShort(e)+' '+e.getFullYear()+'</strong><small>Saturday to Friday</small></div><button class="btn" data-act="wk-next" aria-label="Next week">›</button></div>';
+  if(wk!==nowWk)out+='<div style="text-align:center;margin-top:6px"><button class="btn ghost" data-act="wk-now">Jump to this week</button></div>';
+  for(var i=0;i<7;i++){
+    var d=addDays(s,i), key=iso(d), en=(p.days&&p.days[key])||{}, ek='day.'+key;
+    var filled=T(en.a)||T(en.r);
+    var pv=(T(en.a).split('\n')[0])||'';
+    var body;
+    if(ed[ek]){
+      body='<div class="enthead"><span class="lbl">Editing</span>'+doneBtn(ek)+'</div>'+
+        '<div><div class="lbl" style="margin-bottom:6px">Add a system heading</div><div class="qs">'+SYS.map(function(x){return '<button type="button" class="q" data-act="ins" data-ins="'+x+'" data-target="a-'+key+'">'+x+'</button>'}).join('')+'</div></div>'+
+        area('days.'+key+'.a','Daily assessment (CNS / Resp / CVS / Renal / GI / Labs / Micro)',5,'a-'+key)+
+        area('days.'+key+'.r','Recommendations &amp; action plan',4);
+    }else if(filled){
+      body='<div class="enthead"><span class="lbl">Entry</span>'+editBtn(ek)+'</div>'+
+        '<div class="it"><div class="k">Daily assessment</div><div class="val'+(T(en.a)?'':' dim')+'" dir="auto">'+(T(en.a)?h(T(en.a)):'—')+'</div></div>'+
+        '<div class="it"><div class="k">Recommendations &amp; action plan</div><div class="val'+(T(en.r)?'':' dim')+'" dir="auto">'+(T(en.r)?h(T(en.r)):'—')+'</div></div>';
+    }else{
+      body='<p class="none" style="margin:0">No entry for this day.</p><button class="btn wide" data-act="edit" data-ed="'+ek+'">+ Add entry</button>';
+    }
+    out+='<details class="day" data-d="'+key+'"'+(openDays[key]?' open':'')+'><summary><div class="dn"><strong>'+d.toLocaleDateString('en-GB',{weekday:'long'})+'</strong><span class="n">'+fmtShort(d)+'</span></div><span class="pv" dir="auto">'+h(pv)+'</span>'+(key===t?'<span class="chip acc">Today</span>':'')+'<span class="dot'+(filled?' on':'')+'"></span></summary>'+
+      '<div class="day-body">'+body+'</div></details>';
+  }
+  return out;
+}
+
+/* ---------- investigations: abnormal results only, dated, with photos ---------- */
+var INVC=['CBC','RFT','LFT','Electrolytes','ABG','Coagulation','CRP / PCT','Cardiac','Other'];
+function tabInv(p){
+  var out='<p class="date">Write abnormal results only. Add a photo for films such as an X-ray. Add a new entry each time; earlier ones stay.</p>';
+  if(imgErr){out+='<div class="note">'+h(imgErr)+'</div>';imgErr=''}
+  out+='<button class="btn primary wide" data-act="add-inv">+ Add investigation</button>';
+  var items=[];(p.inv||[]).forEach(function(e,i){items.push({e:e,i:i})});
+  items.sort(function(a,b){return String(b.e.date||'9999').localeCompare(String(a.e.date||'9999'))});
+  if(!items.length)out+='<section class="card"><p class="none" style="margin:0">Nothing recorded yet.</p></section>';
+  items.forEach(function(o){
+    var e=o.e,key='inv.'+e.id,base='inv.'+o.i,imgs=e.imgs||[],isEd=!!ed[key];
+    var th=imgs.map(function(id){
+      var nt=(e.notes&&e.notes[id])||'';
+      if(isEd)return '<div class="pic"><div class="thw"><img class="th" data-img="'+id+'" alt="Photo"><button class="btn ghost sm" data-act="rm-img" data-inv="'+e.id+'" data-img="'+id+'">Remove</button></div><div class="side">'+area(base+'.notes.'+id,'Note on this photo',3)+'</div></div>';
+      return '<div class="pic"><div class="thw"><img class="th" data-img="'+id+'" alt="Photo"></div><div class="side"><div class="val'+(T(nt)?'':' dim')+'" dir="auto">'+(T(nt)?h(T(nt)):'No note on this photo.')+'</div></div></div>';
+    }).join('');
+    if(isEd){
+      out+='<section class="card"><div class="enthead" style="margin-bottom:12px"><h2 class="sec" style="margin:0">Editing investigation</h2>'+doneBtn(key)+'</div><div class="stack">'+
+        '<div class="f"><span>Date</span><div class="daterow"><input type="date" data-k="'+base+'.date" value="'+h(e.date||'')+'"><button class="btn" data-act="today" data-k="'+base+'.date">Today</button></div></div>'+
+        '<div><div class="lbl" style="margin-bottom:6px">Add a heading</div><div class="qs">'+INVC.map(function(x){return '<button type="button" class="q" data-act="ins" data-target="inv-'+e.id+'" data-ins="'+x+'">'+x+'</button>'}).join('')+'</div></div>'+
+        area(base+'.text','Abnormal findings only',4,'inv-'+e.id)+
+        '<div><div class="lbl" style="margin-bottom:6px">Photos ('+imgs.length+')</div>'+(th?'<div class="pics">'+th+'</div>':'')+'</div>'+
+        '<div class="g2"><div class="fbtn">+ Photo library / camera<input type="file" accept="image/*" multiple data-inv="'+e.id+'" aria-label="Add photo from library or camera"></div><div class="fbtn">+ Browse files<input type="file" multiple data-inv="'+e.id+'" aria-label="Add photo by browsing files"></div></div><p class="msg" id="imgmsg"></p>'+
+      '</div></section>';
+    }else{
+      out+='<section class="card"><div class="enthead"><span class="lbl n">'+(e.date?fmtDate(e.date):'No date')+(imgs.length?'<span class="chip acc">'+imgs.length+' photo'+(imgs.length===1?'':'s')+'</span>':'')+'</span><span class="acts">'+editBtn(key)+rmBtn('inv',o.i)+'</span></div>'+
+        '<div class="val'+(T(e.text)?'':' dim')+'" dir="auto" style="margin-top:10px">'+(T(e.text)?h(T(e.text)):'No findings written.')+'</div>'+
+        (th?'<div class="pics" style="margin-top:12px">'+th+'</div>':'')+'</section>';
+    }
+  });
+  return out;
+}
+
+/* ---------- septic screen & antibiotics ---------- */
+function getList(p,path,create){var v=getPath(p,path);if(!Array.isArray(v)){if(!create)return [];v=[];setPath(p,path,v)}return v}
+function dayCount(a){
+  if(!a||!a.start)return '';
+  var s=fromISO(a.start),e=a.stop?fromISO(a.stop):new Date();
+  var n=Math.round((new Date(e.getFullYear(),e.getMonth(),e.getDate())-s)/86400000)+1;
+  if(n<1)return '';
+  return a.stop?('Course: '+n+' day'+(n===1?'':'s')):('Day '+n);
+}
+function tabSeptic(p){
+  var out='<p class="date">Septic screen &amp; antibiotics</p>';
+  CX.forEach(function(c){
+    var list=(p.sepsis&&p.sepsis[c[0]])||[];
+    out+='<section class="card"><h2 class="sec"><span>'+c[1]+'</span>'+(list.length?'<span class="chip acc">'+list.length+' sent</span>':'')+'</h2>';
+    if(!list.length)out+='<p class="none">Nothing recorded yet.</p>';
+    list.forEach(function(e,i){
+      var lst='sepsis.'+c[0],base=lst+'.'+i,rid='r-'+c[0]+'-'+i;
+      if(ed[base]){
+        out+='<div class="ent"><div class="enthead"><span class="lbl">Sample '+(i+1)+'</span>'+doneBtn(base)+'</div>'+
+          '<div class="g2">'+inp(base+'.date','Date sent',{type:'date'})+inp(base+'.rdate','Result date',{type:'date'})+'</div>'+
+          '<div class="qs"><button type="button" class="q" data-act="ins" data-target="'+rid+'" data-suffix="" data-ins="Pending">Pending</button><button type="button" class="q" data-act="ins" data-target="'+rid+'" data-suffix="" data-ins="No growth">No growth</button></div>'+
+          area(base+'.res','Result',3,rid)+'</div>';
+      }else{
+        var has=T(e.res);
+        out+='<div class="ent"><div class="enthead"><span class="lbl">Sample '+(i+1)+'<span class="chip '+(has?'ok':'warn')+'">'+(has?'Result in':'Pending')+'</span></span><span class="acts">'+editBtn(base)+rmBtn(lst,i)+'</span></div>'+
+          '<div class="kv">'+item('Sent',fmtDate(e.date))+item('Result date',fmtDate(e.rdate))+item('Result',T(e.res),true)+'</div></div>';
+      }
+    });
+    out+='<button class="btn wide" data-act="add-ent" data-kind="cx" data-list="sepsis.'+c[0]+'">+ Add '+c[2]+' culture</button></section>';
+  });
+  var ab=p.abx||[];
+  out+='<section class="card"><h2 class="sec"><span>Antibiotics used</span>'+(ab.length?'<span class="chip acc">'+ab.length+'</span>':'')+'</h2>';
+  if(!ab.length)out+='<p class="none">No antibiotic recorded yet.</p>';
+  ab.forEach(function(a,i){
+    var base='abx.'+i,dc=dayCount(a);
+    if(ed[base]){
+      out+='<div class="ent"><div class="enthead"><span class="lbl">Antibiotic '+(i+1)+'<span class="chip acc" id="abxd-'+i+'"'+(dc?'':' hidden')+'>'+dc+'</span></span>'+doneBtn(base)+'</div>'+
+        inp(base+'.name','Antibiotic',{attrs:'dir="auto" autocomplete="off"'})+
+        inp(base+'.dose','Dose / notes (optional)',{attrs:'dir="auto"'})+
+        '<div class="g2">'+inp(base+'.start','Start date',{type:'date'})+inp(base+'.stop','Stop date',{type:'date'})+'</div></div>';
+    }else{
+      out+='<div class="ent"><div class="enthead"><span class="lbl"><span dir="auto">'+h(T(a.name)||'Unnamed antibiotic')+'</span>'+(dc?'<span class="chip acc">'+dc+'</span>':'')+'</span><span class="acts">'+editBtn(base)+rmBtn('abx',i)+'</span></div>'+
+        '<div class="kv">'+item('Dose / notes',T(a.dose),true)+item('Started',fmtDate(a.start))+item('Stopped',fmtDate(a.stop))+'</div></div>';
+    }
+  });
+  out+='<button class="btn wide" data-act="add-ent" data-kind="abx" data-list="abx">+ Add antibiotic</button></section>';
+  return out;
+}
+
+/* ---------- plan ---------- */
+function tabPlan(p){
+  if(ed.plan){
+    return '<section class="card"><h2 class="sec"><span>Our plan</span>'+doneBtn('plan')+'</h2><div class="stack">'+
+      '<div><div class="lbl" style="margin-bottom:6px">Add a heading</div><div class="qs">'+SYS.map(function(x){return '<button type="button" class="q" data-act="ins" data-target="plan-ta" data-ins="'+x+'">'+x+'</button>'}).join('')+'</div></div>'+
+      area('plan','Plan',10,'plan-ta')+
+      '<p class="none" style="margin:0">Last edited: <span id="planat">'+(p.planAt?fmtAt(p.planAt):'not yet')+'</span></p></div></section>';
+  }
+  var has=T(p.plan);
+  return '<section class="card"><h2 class="sec"><span>Our plan</span>'+(has?editBtn('plan'):'')+'</h2>'+
+    (has?'<div class="val" dir="auto">'+h(T(p.plan))+'</div><p class="none" style="margin:12px 0 0">Last edited: '+(p.planAt?fmtAt(p.planAt):'not recorded')+'</p>'
+        :'<p class="none">No plan written yet.</p><button class="btn wide" data-act="edit" data-ed="plan">+ Write the plan</button>')+
+  '</section>';
+}
+
+function pagePatient(){
+  var p=P();if(!p){return pageList()}
+  var body=tab==='adm'?tabAdm(p):tab==='proc'?tabProc(p):tab==='inv'?tabInv(p):tab==='sep'?tabSeptic(p):tab==='plan'?tabPlan(p):tabDaily(p);
+  function tb(id,l){return '<button class="tab" role="tab" data-act="tab" data-tab="'+id+'" aria-selected="'+(tab===id)+'">'+l+'</button>'}
+  return '<div class="top"><div class="wrap bar-in"><a class="btn ghost" href="#beds" aria-label="Back to beds">‹ Beds</a><h1 id="ttl" dir="auto">'+h(ttl(p))+'</h1><span class="saved" id="sv">Saved</span></div>'+
+    '<div class="wrap tabs" role="tablist">'+tb('adm','Admission')+tb('proc','Procedures')+tb('daily','Daily')+tb('inv','Investigations')+tb('sep','Septic &amp; AB')+tb('plan','Our Plan')+'</div></div>'+
+    '<main class="wrap page">'+body+'</main>';
+}
+
+function pageBackup(){
+  var txt=JSON.stringify(db);
+  return '<div class="top"><div class="wrap bar-in"><a class="btn ghost" href="#beds">‹ Beds</a><h1>Settings</h1></div></div>'+
+  '<main class="wrap page">'+
+    appearanceCard()+'<section class="card"><h2 class="sec">Backup</h2><p class="hint">Your patients live only in this browser on this phone. Copy a backup now and then and keep it somewhere private. Photos are not part of the backup text; they stay on this phone only. The text contains patient details, so keep it out of shared chats.</p>'+
+    '<button class="btn primary wide" data-act="copy">Copy backup</button>'+
+    '<p class="msg" id="bkmsg"></p>'+
+    '<label class="f"><span>Backup text</span><textarea id="bk" readonly rows="4" class="n" style="font-size:12px">'+h(txt)+'</textarea></label></section>'+
+    '<section class="card"><h2 class="sec">Restore</h2><p class="hint">Paste text below. Use <strong>Add these patients</strong> to keep the patients already on this phone, or <strong>Restore</strong> to replace everything with the pasted backup.</p>'+
+    '<div class="fbtn" style="margin-bottom:12px">Choose a backup file<input type="file" id="rsfile" aria-label="Choose a backup file"></div>'+
+    '<label class="f"><span>Or paste backup text here</span><textarea id="rs" rows="4" class="n" style="font-size:12px"></textarea></label>'+
+    '<div class="stack" style="margin-top:12px"><button class="btn primary wide" data-act="merge">Add these patients</button><button class="btn wide" id="rsbtn" data-act="restore">Restore from backup</button></div>'+
+    '<p class="msg" id="rsmsg"></p></section>'+
+  '</main>';
+}
+
+function grow(el){el.style.height='auto';if(el.scrollHeight>0)el.style.height=(el.scrollHeight+2)+'px'}
+function render(){
+  urls.forEach(function(u){URL.revokeObjectURL(u)});urls=[];
+  app.innerHTML=view==='patient'?pagePatient():view==='backup'?pageBackup():pageList();
+  armed=null;
+  var tas=app.querySelectorAll('textarea[data-k]');
+  for(var i=0;i<tas.length;i++)grow(tas[i]);
+  hydrate();
+  var st2=app.querySelector('.tab[aria-selected="true"]');
+  if(st2){var par=st2.parentNode;par.scrollLeft=st2.getBoundingClientRect().left-par.getBoundingClientRect().left+par.scrollLeft-(par.clientWidth-st2.offsetWidth)/2}
+}
+
+/* ---------- routing ---------- */
+function route(){
+  var m=location.hash.match(/^#pt-([a-z0-9]+)$/);
+  var prev=view+':'+cur;
+  if(m&&db.patients.some(function(p){return p.id===m[1]})){cur=m[1];view='patient'}
+  else if(location.hash==='#backup'){view='backup';cur=null}
+  else{view='list';cur=null}
+  if(prev!==view+':'+cur){
+    confirmDel=false;restoreArmed=false;ed={};manage=false;
+    if(view==='patient'){tab='adm';wk=null;if(pendingEdit===cur)ed.adm=true}
+    pendingEdit=null;
+  }
+  render();window.scrollTo(0,0);
+}
+window.addEventListener('hashchange',route);
+
+/* ---------- editing ---------- */
+function refreshDay(key){
+  var p=P(),en=(p.days&&p.days[key])||{};
+  var det=app.querySelector('details.day[data-d="'+key+'"]');if(!det)return;
+  var filled=T(en.a)||T(en.r);
+  var pv=det.querySelector('.pv'),dot=det.querySelector('.dot');
+  if(pv)pv.textContent=(T(en.a).split('\n')[0])||'';
+  if(dot)dot.classList.toggle('on',!!filled);
+}
+function onEdit(ev){
+  var el=ev.target,k=el.dataset&&el.dataset.k;
+  if(!k||view!=='patient')return;
+  var p=P();if(!p)return;
+  var v;
+  if(el.type==='checkbox')v=el.checked;
+  else if(el.type==='radio'){if(!el.checked)return;v=el.value}
+  else v=el.value;
+  setPath(p,k,v);p.updated=Date.now();
+  if(k==='bed'||k==='name'){var t=document.getElementById('ttl');if(t)t.textContent=ttl(p)}
+  if(k.indexOf('vitals.')===0){
+    var g=document.getElementById('gcs');if(g)g.textContent=gcsTotal(p.vitals);
+    var vm=document.getElementById('ventmode');if(vm)vm.hidden=(p.vitals.airway!=='vent');
+  }
+  if(k.indexOf('pmh.')===0){var bx=document.getElementById('pmhn-'+k.slice(4));if(bx){bx.hidden=!el.checked;var tb=bx.querySelector('textarea');if(tb)grow(tb)}}
+  if(k.indexOf('days.')===0)refreshDay(k.split('.')[1]);
+  if(k.indexOf('abx.')===0){var pr=k.split('.'),ch=document.getElementById('abxd-'+pr[1]);if(ch&&p.abx&&p.abx[+pr[1]]){var dc=dayCount(p.abx[+pr[1]]);ch.textContent=dc;ch.hidden=!dc}}
+  if(k==='plan'){p.planAt=Date.now();var pa=document.getElementById('planat');if(pa)pa.textContent=fmtAt(p.planAt)}
+  if(el.tagName==='TEXTAREA')grow(el);
+  save();
+}
+app.addEventListener('input',onEdit);
+app.addEventListener('change',onEdit);
+app.addEventListener('change',function(ev){
+  var el=ev.target;
+  if(!el||el.type!=='file'||!el.dataset||!el.dataset.inv)return;
+  var p=P();if(!p)return;
+  var e=p.inv.filter(function(x){return x.id===el.dataset.inv})[0];if(!e)return;
+  var files=Array.prototype.slice.call(el.files||[]);el.value='';
+  var mm=document.getElementById('imgmsg');
+  if(!files.length){if(mm)mm.textContent='No file was received. Try the other button.';return}
+  if(mm)mm.textContent='Adding '+files.length+' file'+(files.length===1?'':'s')+'…';
+  setSaved('Adding photo…');
+  files.reduce(function(pr,f){
+    return pr.then(function(){return shrink(f)}).then(function(blob){
+      if(!blob){
+        if(/^image\//.test(f.type)){blob=f}
+        else{imgErr='"'+(f.name||'File')+'" is not a photo this phone can show. Choose a JPG or PNG.';return}
+      }
+      var id='i'+uid();
+      return imgPut(id,blob).then(function(ok){
+        if(ok){(e.imgs=e.imgs||[]).push(id)}else imgErr='This browser could not store the photo.';
+      });
+    });
+  },Promise.resolve()).then(function(){p.updated=Date.now();persist();render()});
+});
+var lb=document.getElementById('lb'),lbi=document.getElementById('lbi');
+app.addEventListener('click',function(ev){
+  var im=ev.target.closest&&ev.target.closest('img.th');
+  if(im&&im.src&&!im.classList.contains('miss')){lbi.src=im.src;lb.hidden=false}
+});
+lb.addEventListener('click',function(){lb.hidden=true;lbi.removeAttribute('src')});
+
+/* press and hold a patient in the list to delete them completely */
+var sheet=document.getElementById('sheet'),lpT=null,lpX=0,lpY=0,lpFired=false;
+function closeSheet(){sheet.hidden=true;sheet.innerHTML=''}
+function openSheet(id){
+  var p=null;db.patients.forEach(function(x){if(x.id===id)p=x});if(!p)return;
+  sheet.innerHTML='<div class="sheet-bg" data-sh="close"></div><div class="sheet-box" role="dialog" aria-modal="true"><h2 dir="auto">'+h(ttl(p))+'</h2><p>Delete this patient completely? All of their entries and photos will be erased from this phone. This cannot be undone.</p><div class="confirm"><button class="btn" type="button" data-sh="close">Cancel</button><button class="btn danger" type="button" data-sh="del" data-id="'+p.id+'">Delete patient</button></div></div>';
+  sheet.hidden=false;
+}
+sheet.addEventListener('click',function(ev){
+  var t=ev.target.closest('[data-sh]');if(!t)return;
+  if(t.dataset.sh==='close'){closeSheet();return}
+  if(t.dataset.sh==='del'){
+    var id=t.dataset.id;
+    db.patients.forEach(function(x){if(x.id===id)purge(x)});
+    db.patients=db.patients.filter(function(x){return x.id!==id});
+    if(!db.patients.length)manage=false;
+    closeSheet();persist();render();
+  }
+});
+function lpCancel(){clearTimeout(lpT)}
+app.addEventListener('pointerdown',function(ev){
+  var a=ev.target.closest&&ev.target.closest('a.pt');if(!a||view!=='list')return;
+  lpFired=false;lpX=ev.clientX;lpY=ev.clientY;clearTimeout(lpT);
+  lpT=setTimeout(function(){
+    var m=(a.getAttribute('href')||'').match(/^#pt-([a-z0-9]+)$/);if(!m)return;
+    lpFired=true;try{if(navigator.vibrate)navigator.vibrate(30)}catch(e){}
+    openSheet(m[1]);
+  },550);
+});
+app.addEventListener('pointerup',lpCancel);
+app.addEventListener('pointercancel',lpCancel);
+app.addEventListener('pointermove',function(ev){if(Math.abs(ev.clientX-lpX)>10||Math.abs(ev.clientY-lpY)>10)lpCancel()});
+app.addEventListener('contextmenu',function(ev){if(ev.target.closest&&ev.target.closest('a.pt'))ev.preventDefault()});
+app.addEventListener('click',function(ev){
+  if(!lpFired)return;
+  lpFired=false;
+  if(ev.target.closest&&ev.target.closest('a.pt')){ev.preventDefault();ev.stopPropagation()}
+},true);
+app.addEventListener('toggle',function(ev){
+  var d=ev.target;
+  if(d&&d.matches&&d.matches('details.day')){
+    if(d.open){openDays[d.dataset.d]=true;var ts=d.querySelectorAll('textarea');for(var i=0;i<ts.length;i++)grow(ts[i])}
+    else delete openDays[d.dataset.d];
+  }
+},true);
+
+app.addEventListener('click',function(ev){
+  var b=ev.target.closest('button[data-act]');if(!b)return;
+  var act=b.dataset.act,p=P();
+  if(act!=='rm'&&act!=='rm-pt'&&act!=='rm-img')armed=null;
+  if(act==='manage'){manage=!manage;render();return}
+  if(act==='rm-pt'){
+    var pk='pt.'+b.dataset.id;
+    if(armed!==pk){armed=pk;b.textContent='Tap again to delete';return}
+    db.patients.forEach(function(x){if(x.id===b.dataset.id)purge(x)});
+    db.patients=db.patients.filter(function(x){return x.id!==b.dataset.id});
+    armed=null;if(!db.patients.length)manage=false;persist();render();return;
+  }
+  if(act==='add'){
+    var np=newPatient();db.patients.push(np);persist();pendingEdit=np.id;location.hash='#pt-'+np.id;return;
+  }
+  if(act==='example'){
+    var t=todayISO(),old=iso(addDays(new Date(),-30));
+    var ex=newPatient({bed:'99',name:'EXAMPLE – delete me',age:'58',sex:'Male',cause:'Example entry: post-laparotomy, septic shock',specialty:'General Surgery',consultant:'Example consultant',pmh:{htn:true,dm:true},pmhNotes:{htn:'Example: amlodipine 5 mg daily',dm:'Example: metformin 500 mg twice daily'},nkda:true,
+      vitals:{sys:'98',dia:'56',hr:'112',rr:'22',spo2:'94',temp:'38.4',e:'3',v:'4',m:'5',airway:'vent',ventMode:'SIMV'},
+      notes:'Example admission note.',days:{}});
+    ex.plog=[{id:uid(),type:'us',date:old,find:'Example: free fluid in the pelvis.'},{id:uid(),type:'us',date:t,find:'Example: collection reduced.'},{id:uid(),type:'cxr',date:t,find:'Example: bilateral basal opacities.'}];
+    ex.sepsis={blood:[{date:old,rdate:'',res:''}]};
+    ex.abx=[{name:'Example antibiotic',dose:'Example dose',start:old,stop:''}];
+    ex.inv=[{id:uid(),date:t,text:'CBC: Hb low (example)\nRFT: creatinine raised (example)',imgs:[]}];
+    ex.plan='Example plan. Delete this patient when you are ready.';ex.planAt=Date.now();
+    ex.days[t]={a:'CNS: example, sedated\nResp: example, on ventilator\nCVS: example\nRenal: example\nGI: example\nLabs: example\nMicro: example',r:'Example action plan.'};
+    db.patients.push(ex);persist();location.hash='#pt-'+ex.id;return;
+  }
+  if(act==='tab'){tab=b.dataset.tab;confirmDel=false;render();window.scrollTo(0,0);return}
+  if(act==='edit'){
+    ed[b.dataset.ed]=true;
+    if(b.dataset.ed.indexOf('day.')===0)openDays[b.dataset.ed.slice(4)]=true;
+    render();return;
+  }
+  if(act==='done'){delete ed[b.dataset.ed];confirmDel=false;flush();render();return}
+  if(act==='del'){confirmDel=true;render();return}
+  if(act==='del-cancel'){confirmDel=false;render();return}
+  if(act==='del-yes'&&p){purge(p);db.patients=db.patients.filter(function(x){return x.id!==p.id});confirmDel=false;persist();location.hash='#beds';route();return}
+  if(act==='wk-prev'||act==='wk-next'){wk=iso(addDays(fromISO(wk),act==='wk-prev'?-7:7));render();return}
+  if(act==='wk-now'){wk=iso(weekStart(new Date()));render();return}
+  if(act==='today'&&p){
+    var k=b.dataset.k,val=todayISO();setPath(p,k,val);p.updated=Date.now();
+    var inpEl=b.parentNode.querySelector('input');if(inpEl)inpEl.value=val;save();return;
+  }
+  if(act==='ins'&&p){
+    var ta=document.getElementById(b.dataset.target);if(!ta)return;
+    var suf=b.dataset.suffix!=null?b.dataset.suffix:': ';
+    var txt=ta.value;if(txt&&!/\n$/.test(txt))txt+='\n';
+    ta.value=txt+b.dataset.ins+suf;ta.focus();ta.setSelectionRange(ta.value.length,ta.value.length);
+    ta.dispatchEvent(new Event('input',{bubbles:true}));return;
+  }
+  if(act==='add-inv'&&p){
+    var ni={id:uid(),date:todayISO(),text:'',imgs:[]};
+    p.inv.push(ni);ed['inv.'+ni.id]=true;p.updated=Date.now();persist();render();return;
+  }
+  if(act==='rm-img'&&p){
+    var ik='img.'+b.dataset.img;
+    if(armed!==ik){armed=ik;b.textContent='Tap again to remove';b.classList.add('armed');return}
+    var ie=p.inv.filter(function(x){return x.id===b.dataset.inv})[0];
+    if(ie){ie.imgs=(ie.imgs||[]).filter(function(x){return x!==b.dataset.img});if(ie.notes)delete ie.notes[b.dataset.img]}
+    imgDel(b.dataset.img);armed=null;p.updated=Date.now();persist();render();return;
+  }
+  if(act==='add-proc'&&p){
+    var ne={id:uid(),type:b.dataset.type,date:todayISO(),find:''};
+    p.plog.push(ne);ed['plog.'+ne.id]=true;p.updated=Date.now();persist();render();return;
+  }
+  if(act==='add-ent'&&p){
+    var L=getList(p,b.dataset.list,true);
+    L.push(b.dataset.kind==='abx'?{name:'',dose:'',start:todayISO(),stop:''}:{date:todayISO(),rdate:'',res:''});
+    ed[b.dataset.list+'.'+(L.length-1)]=true;
+    p.updated=Date.now();persist();render();return;
+  }
+  if(act==='rm'&&p){
+    var rk=b.dataset.list+'.'+b.dataset.i;
+    if(armed!==rk){armed=rk;b.textContent='Tap again to remove';b.classList.add('armed');return}
+    var arr=getList(p,b.dataset.list,false),gone=arr[+b.dataset.i];
+    if(gone&&gone.id)delete ed[b.dataset.list+'.'+gone.id];
+    else Object.keys(ed).forEach(function(x){if(x.indexOf(b.dataset.list+'.')===0)delete ed[x]});
+    if(gone&&gone.imgs)gone.imgs.forEach(imgDel);
+    arr.splice(+b.dataset.i,1);
+    armed=null;p.updated=Date.now();persist();render();return;
+  }
+  if(act==='copy'){
+    var bk=document.getElementById('bk'),msg=document.getElementById('bkmsg'),text=JSON.stringify(db);
+    function manual(){bk.focus();bk.select();msg.textContent='Copy was blocked. The text is selected: use Copy from the phone menu.'}
+    try{
+      if(navigator.clipboard&&navigator.clipboard.writeText){
+        navigator.clipboard.writeText(text).then(function(){msg.textContent='Backup copied.'},manual);
+      }else manual();
+    }catch(e){manual()}
+    return;
+  }
+  if(act==='mode'){ui.mode=b.dataset.mode;saveUI();applyUI();render();return}
+  if(act==='accent'){ui.accent=b.dataset.accent;saveUI();applyUI();render();return}
+  if(act==='merge'){
+    var rs0=document.getElementById('rs'),rm0=document.getElementById('rsmsg'),raw0=rs0.value.trim(),o0;
+    if(!raw0){rm0.textContent='Paste the patients text first.';return}
+    try{o0=JSON.parse(raw0)}catch(e){rm0.textContent='That text is not valid.';return}
+    if(!o0||!Array.isArray(o0.patients)){rm0.textContent='That text is not valid.';return}
+    fix(o0);
+    var have={},added=0,skipped=0;db.patients.forEach(function(x){have[x.id]=1});
+    o0.patients.forEach(function(x){if(have[x.id]){skipped++}else{db.patients.push(x);have[x.id]=1;added++}});
+    persist();
+    rm0.textContent='Added '+added+' patient'+(added===1?'':'s')+(skipped?'; skipped '+skipped+' already on this phone':'')+'. Existing patients were kept.';
+    var bk3=document.getElementById('bk');if(bk3)bk3.value=JSON.stringify(db);
+    return;
+  }
+  if(act==='restore'){
+    var rs=document.getElementById('rs'),rm=document.getElementById('rsmsg'),raw=rs.value.trim();
+    if(!raw){rm.textContent='Paste a backup first.';return}
+    var obj;
+    try{obj=JSON.parse(raw)}catch(e){rm.textContent='That text is not a valid backup.';return}
+    if(!obj||!Array.isArray(obj.patients)){rm.textContent='That text is not a valid backup.';return}
+    if(!restoreArmed){restoreArmed=true;b.textContent='Tap again to replace everything on this phone';b.classList.add('danger');return}
+    db=fix({v:1,patients:obj.patients});restoreArmed=false;persist();rm.textContent='Restored '+db.patients.length+' patient'+(db.patients.length===1?'':'s')+'.';
+    b.textContent='Restore from backup';b.classList.remove('danger');
+    var bk2=document.getElementById('bk');if(bk2)bk2.value=JSON.stringify(db);
+    return;
+  }
+});
+app.addEventListener('input',function(ev){
+  if(ev.target.id==='rs'&&restoreArmed){
+    restoreArmed=false;var b=document.getElementById('rsbtn');if(b){b.textContent='Restore from backup';b.classList.remove('danger')}
+  }
+});
+
+app.addEventListener('input',function(ev){if(ev.target.id==='cc'){ui.accent='custom';ui.custom=ev.target.value;saveUI();applyUI()}});
+app.addEventListener('change',function(ev){if(ev.target.id==='cc')render()});
+app.addEventListener('change',function(ev){
+  var el=ev.target;if(!el||el.id!=='rsfile'||!el.files||!el.files[0])return;
+  var rm=document.getElementById('rsmsg'),rs=document.getElementById('rs');
+  el.files[0].text().then(function(t){
+    rs.value=t;restoreArmed=false;
+    var n=0;try{var o=JSON.parse(t);n=Array.isArray(o.patients)?o.patients.length:0}catch(e){}
+    rm.textContent=n?('File loaded: '+n+' patient'+(n===1?'':'s')+'. Tap "Add these patients" to add them.'):'That file is not a valid backup.';
+  },function(){rm.textContent='The file could not be read.'});
+  el.value='';
+});
+
+/* ---------- start ---------- */
+loadUI();applyUI();
+load();
+openDays[todayISO()]=true;
+route();
+})();
+</script>
+
+<script>
+try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
+if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('./sw.js').catch(function(){})})}
+</script>
+</body>
+</html>
