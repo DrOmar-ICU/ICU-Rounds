@@ -189,7 +189,7 @@ p.hint{margin:0 0 12px;color:var(--muted);font-size:14px}
 'use strict';
 var KEY='icu-rounds-v1';
 var SYS=['CNS','Resp','CVS','Renal','GI','Labs','Micro'];
-var PROCS=[['us','Ultrasound (US)'],['echo','Echocardiography (Echo Study)'],['ct','CT Scan & MRI'],['bronch','Bronchoscopy'],['cxr','Chest X-Ray (CXR)'],['dvt','DVT Screen (Doppler / Assessment)'],['osd','OSD (Ophthalmic / Special Diagnostic)']];
+var PROCS=[['us','Ultrasound (US)'],['echo','Echocardiography (Echo Study)'],['ct','CT Scan & MRI'],['bronch','Bronchoscopy'],['cxr','Chest X-Ray (CXR)'],['dvt','DVT Screen (Doppler / Assessment)'],['osd','OSD (Ophthalmic / Special Diagnostic)'],['crrt','CRRT / Plasma exchange']];
 var PMH=[['htn','HTN'],['dm','DM'],['ihd','IHD / Heart Failure'],['ckd','CKD'],['copd','COPD / Asthma'],['stroke','Stroke']];
 var CX=[['blood','Blood culture','blood'],['sputum','Sputum culture','sputum'],['urine','Urine culture','urine']];
 var app=document.getElementById('app');
@@ -476,79 +476,91 @@ function admEdit(p){
 }
 function tabAdm(p){return ed.adm?admEdit(p):admView(p)}
 
+/* ---------- page header: saved view with Edit, editing view with Done ---------- */
+function editBar(key,title,isEd){return '<div class="editbar"><p class="date">'+title+'</p>'+(isEd?doneBtn(key):editBtn(key))+'</div>'}
+
 /* ---------- procedures: a dated log, many entries per procedure ---------- */
 function tabProc(p){
-  var out='<p class="date">Weekly interventions &amp; procedures log. Add a new entry each time a study is repeated; earlier ones stay.</p>';
-  var log=p.plog||[];
+  var isEd=!!ed['pg.proc'];
+  var out=editBar('pg.proc',isEd?'Editing procedures':'Procedures log',isEd);
+  var log=p.plog||[],shown=0;
   PROCS.forEach(function(x){
     var items=[];
     log.forEach(function(e,i){if(e.type===x[0])items.push({e:e,i:i})});
     items.sort(function(a,b){return String(b.e.date||'9999').localeCompare(String(a.e.date||'9999'))});
+    if(!isEd&&!items.length)return;
+    shown++;
     out+='<section class="card"><h2 class="sec"><span>'+x[1]+'</span>'+(items.length?'<span class="chip acc">'+items.length+' on record</span>':'')+'</h2>';
     if(!items.length)out+='<p class="none">Nothing recorded yet.</p>';
     items.forEach(function(o){
-      var e=o.e,key='plog.'+e.id,base='plog.'+o.i;
-      if(ed[key]){
-        out+='<div class="ent"><div class="enthead"><span class="lbl">Editing entry</span>'+doneBtn(key)+'</div>'+
+      var e=o.e,base='plog.'+o.i,tid='pl-'+e.id;
+      if(isEd){
+        out+='<div class="ent"><div class="enthead"><span class="lbl">Entry</span>'+rmBtn('plog',o.i)+'</div>'+
           '<div class="f"><span>Date performed</span><div class="daterow"><input type="date" data-k="'+base+'.date" value="'+h(e.date||'')+'"><button class="btn" data-act="today" data-k="'+base+'.date">Today</button></div></div>'+
-          area(base+'.find','Key findings / results summary',4)+'</div>';
+          (x[0]==='crrt'?'<div class="qs"><button type="button" class="q" data-act="ins" data-target="'+tid+'" data-ins="CRRT">CRRT</button><button type="button" class="q" data-act="ins" data-target="'+tid+'" data-ins="Plasma exchange">Plasma exchange</button></div>':'')+
+          area(base+'.find','Key findings / results summary',4,tid)+'</div>';
       }else{
-        out+='<div class="ent"><div class="enthead"><span class="lbl n">'+(e.date?fmtDate(e.date):'No date')+'</span><span class="acts">'+editBtn(key)+rmBtn('plog',o.i)+'</span></div>'+
+        out+='<div class="ent"><div class="enthead"><span class="lbl n">'+(e.date?fmtDate(e.date):'No date')+'</span></div>'+
           '<div class="val'+(T(e.find)?'':' dim')+'" dir="auto">'+(T(e.find)?h(T(e.find)):'No findings written.')+'</div></div>';
       }
     });
-    out+='<button class="btn wide" data-act="add-proc" data-type="'+x[0]+'">+ Add new entry</button></section>';
+    if(isEd)out+='<button class="btn wide" data-act="add-proc" data-type="'+x[0]+'">+ Add new entry</button>';
+    out+='</section>';
   });
+  if(!isEd&&!shown)out+='<section class="card"><p class="none" style="margin:0">Nothing recorded yet. Tap Edit to add a procedure.</p></section>';
+  if(isEd)out+=doneBtn('pg.proc',true);
   return out;
 }
 
 /* ---------- daily assessment ---------- */
 function tabDaily(p){
+  var isEd=!!ed['pg.daily'];
   if(!wk)wk=iso(weekStart(new Date()));
   var s=fromISO(wk), e=addDays(s,6), t=todayISO(), nowWk=iso(weekStart(new Date()));
-  var out='<div class="wk"><button class="btn" data-act="wk-prev" aria-label="Previous week">‹</button><div class="wk-l"><strong>'+fmtShort(s)+' – '+fmtShort(e)+' '+e.getFullYear()+'</strong><small>Saturday to Friday</small></div><button class="btn" data-act="wk-next" aria-label="Next week">›</button></div>';
+  var out=editBar('pg.daily',isEd?'Editing daily assessment':'Daily assessment',isEd);
+  out+='<div class="wk"><button class="btn" data-act="wk-prev" aria-label="Previous week">‹</button><div class="wk-l"><strong>'+fmtShort(s)+' – '+fmtShort(e)+' '+e.getFullYear()+'</strong><small>Saturday to Friday</small></div><button class="btn" data-act="wk-next" aria-label="Next week">›</button></div>';
   if(wk!==nowWk)out+='<div style="text-align:center;margin-top:6px"><button class="btn ghost" data-act="wk-now">Jump to this week</button></div>';
   for(var i=0;i<7;i++){
-    var d=addDays(s,i), key=iso(d), en=(p.days&&p.days[key])||{}, ek='day.'+key;
+    var d=addDays(s,i), key=iso(d), en=(p.days&&p.days[key])||{};
     var filled=T(en.a)||T(en.r);
     var pv=(T(en.a).split('\n')[0])||'';
     var body;
-    if(ed[ek]){
-      body='<div class="enthead"><span class="lbl">Editing</span>'+doneBtn(ek)+'</div>'+
-        '<div><div class="lbl" style="margin-bottom:6px">Add a system heading</div><div class="qs">'+SYS.map(function(x){return '<button type="button" class="q" data-act="ins" data-ins="'+x+'" data-target="a-'+key+'">'+x+'</button>'}).join('')+'</div></div>'+
+    if(isEd){
+      body='<div><div class="lbl" style="margin-bottom:6px">Add a system heading</div><div class="qs">'+SYS.map(function(x){return '<button type="button" class="q" data-act="ins" data-ins="'+x+'" data-target="a-'+key+'">'+x+'</button>'}).join('')+'</div></div>'+
         area('days.'+key+'.a','Daily assessment (CNS / Resp / CVS / Renal / GI / Labs / Micro)',5,'a-'+key)+
         area('days.'+key+'.r','Recommendations &amp; action plan',4);
     }else if(filled){
-      body='<div class="enthead"><span class="lbl">Entry</span>'+editBtn(ek)+'</div>'+
-        '<div class="it"><div class="k">Daily assessment</div><div class="val'+(T(en.a)?'':' dim')+'" dir="auto">'+(T(en.a)?h(T(en.a)):'—')+'</div></div>'+
+      body='<div class="it"><div class="k">Daily assessment</div><div class="val'+(T(en.a)?'':' dim')+'" dir="auto">'+(T(en.a)?h(T(en.a)):'—')+'</div></div>'+
         '<div class="it"><div class="k">Recommendations &amp; action plan</div><div class="val'+(T(en.r)?'':' dim')+'" dir="auto">'+(T(en.r)?h(T(en.r)):'—')+'</div></div>';
     }else{
-      body='<p class="none" style="margin:0">No entry for this day.</p><button class="btn wide" data-act="edit" data-ed="'+ek+'">+ Add entry</button>';
+      body='<p class="none" style="margin:0">No entry for this day.</p>';
     }
     out+='<details class="day" data-d="'+key+'"'+(openDays[key]?' open':'')+'><summary><div class="dn"><strong>'+d.toLocaleDateString('en-GB',{weekday:'long'})+'</strong><span class="n">'+fmtShort(d)+'</span></div><span class="pv" dir="auto">'+h(pv)+'</span>'+(key===t?'<span class="chip acc">Today</span>':'')+'<span class="dot'+(filled?' on':'')+'"></span></summary>'+
       '<div class="day-body">'+body+'</div></details>';
   }
+  if(isEd)out+=doneBtn('pg.daily',true);
   return out;
 }
 
 /* ---------- investigations: abnormal results only, dated, with photos ---------- */
 var INVC=['CBC','RFT','LFT','Electrolytes','ABG','Coagulation','CRP / PCT','Cardiac','Other'];
 function tabInv(p){
-  var out='<p class="date">Write abnormal results only. Add a photo for films such as an X-ray. Add a new entry each time; earlier ones stay.</p>';
+  var isEd=!!ed['pg.inv'];
+  var out=editBar('pg.inv',isEd?'Editing investigations':'Investigations (abnormal results)',isEd);
   if(imgErr){out+='<div class="note">'+h(imgErr)+'</div>';imgErr=''}
-  out+='<button class="btn primary wide" data-act="add-inv">+ Add investigation</button>';
+  if(isEd)out+='<button class="btn primary wide" data-act="add-inv">+ Add investigation</button>';
   var items=[];(p.inv||[]).forEach(function(e,i){items.push({e:e,i:i})});
   items.sort(function(a,b){return String(b.e.date||'9999').localeCompare(String(a.e.date||'9999'))});
-  if(!items.length)out+='<section class="card"><p class="none" style="margin:0">Nothing recorded yet.</p></section>';
+  if(!items.length)out+='<section class="card"><p class="none" style="margin:0">Nothing recorded yet.'+(isEd?'':' Tap Edit to add an investigation.')+'</p></section>';
   items.forEach(function(o){
-    var e=o.e,key='inv.'+e.id,base='inv.'+o.i,imgs=e.imgs||[],isEd=!!ed[key];
+    var e=o.e,base='inv.'+o.i,imgs=e.imgs||[];
     var th=imgs.map(function(id){
       var nt=(e.notes&&e.notes[id])||'';
       if(isEd)return '<div class="pic"><div class="thw"><img class="th" data-img="'+id+'" alt="Photo"><button class="btn ghost sm" data-act="rm-img" data-inv="'+e.id+'" data-img="'+id+'">Remove</button></div><div class="side">'+area(base+'.notes.'+id,'Note on this photo',3)+'</div></div>';
       return '<div class="pic"><div class="thw"><img class="th" data-img="'+id+'" alt="Photo"></div><div class="side"><div class="val'+(T(nt)?'':' dim')+'" dir="auto">'+(T(nt)?h(T(nt)):'No note on this photo.')+'</div></div></div>';
     }).join('');
     if(isEd){
-      out+='<section class="card"><div class="enthead" style="margin-bottom:12px"><h2 class="sec" style="margin:0">Editing investigation</h2>'+doneBtn(key)+'</div><div class="stack">'+
+      out+='<section class="card"><div class="enthead" style="margin-bottom:12px"><h2 class="sec" style="margin:0">Investigation</h2>'+rmBtn('inv',o.i)+'</div><div class="stack">'+
         '<div class="f"><span>Date</span><div class="daterow"><input type="date" data-k="'+base+'.date" value="'+h(e.date||'')+'"><button class="btn" data-act="today" data-k="'+base+'.date">Today</button></div></div>'+
         '<div><div class="lbl" style="margin-bottom:6px">Add a heading</div><div class="qs">'+INVC.map(function(x){return '<button type="button" class="q" data-act="ins" data-target="inv-'+e.id+'" data-ins="'+x+'">'+x+'</button>'}).join('')+'</div></div>'+
         area(base+'.text','Abnormal findings only',4,'inv-'+e.id)+
@@ -556,11 +568,12 @@ function tabInv(p){
         '<div class="g2"><div class="fbtn">+ Photo library / camera<input type="file" accept="image/*" multiple data-inv="'+e.id+'" aria-label="Add photo from library or camera"></div><div class="fbtn">+ Browse files<input type="file" multiple data-inv="'+e.id+'" aria-label="Add photo by browsing files"></div></div><p class="msg" id="imgmsg"></p>'+
       '</div></section>';
     }else{
-      out+='<section class="card"><div class="enthead"><span class="lbl n">'+(e.date?fmtDate(e.date):'No date')+(imgs.length?'<span class="chip acc">'+imgs.length+' photo'+(imgs.length===1?'':'s')+'</span>':'')+'</span><span class="acts">'+editBtn(key)+rmBtn('inv',o.i)+'</span></div>'+
+      out+='<section class="card"><div class="enthead"><span class="lbl n">'+(e.date?fmtDate(e.date):'No date')+(imgs.length?'<span class="chip acc">'+imgs.length+' photo'+(imgs.length===1?'':'s')+'</span>':'')+'</span></div>'+
         '<div class="val'+(T(e.text)?'':' dim')+'" dir="auto" style="margin-top:10px">'+(T(e.text)?h(T(e.text)):'No findings written.')+'</div>'+
         (th?'<div class="pics" style="margin-top:12px">'+th+'</div>':'')+'</section>';
     }
   });
+  if(isEd)out+=doneBtn('pg.inv',true);
   return out;
 }
 
@@ -574,58 +587,62 @@ function dayCount(a){
   return a.stop?('Course: '+n+' day'+(n===1?'':'s')):('Day '+n);
 }
 function tabSeptic(p){
-  var out='<p class="date">Septic screen &amp; antibiotics</p>';
+  var isEd=!!ed['pg.sep'];
+  var out=editBar('pg.sep',isEd?'Editing septic screen &amp; antibiotics':'Septic screen &amp; antibiotics',isEd);
   CX.forEach(function(c){
     var list=(p.sepsis&&p.sepsis[c[0]])||[];
     out+='<section class="card"><h2 class="sec"><span>'+c[1]+'</span>'+(list.length?'<span class="chip acc">'+list.length+' sent</span>':'')+'</h2>';
     if(!list.length)out+='<p class="none">Nothing recorded yet.</p>';
     list.forEach(function(e,i){
       var lst='sepsis.'+c[0],base=lst+'.'+i,rid='r-'+c[0]+'-'+i;
-      if(ed[base]){
-        out+='<div class="ent"><div class="enthead"><span class="lbl">Sample '+(i+1)+'</span>'+doneBtn(base)+'</div>'+
+      if(isEd){
+        out+='<div class="ent"><div class="enthead"><span class="lbl">Sample '+(i+1)+'</span>'+rmBtn(lst,i)+'</div>'+
           '<div class="g2">'+inp(base+'.date','Date sent',{type:'date'})+inp(base+'.rdate','Result date',{type:'date'})+'</div>'+
           '<div class="qs"><button type="button" class="q" data-act="ins" data-target="'+rid+'" data-suffix="" data-ins="Pending">Pending</button><button type="button" class="q" data-act="ins" data-target="'+rid+'" data-suffix="" data-ins="No growth">No growth</button></div>'+
           area(base+'.res','Result',3,rid)+'</div>';
       }else{
         var has=T(e.res);
-        out+='<div class="ent"><div class="enthead"><span class="lbl">Sample '+(i+1)+'<span class="chip '+(has?'ok':'warn')+'">'+(has?'Result in':'Pending')+'</span></span><span class="acts">'+editBtn(base)+rmBtn(lst,i)+'</span></div>'+
+        out+='<div class="ent"><div class="enthead"><span class="lbl">Sample '+(i+1)+'<span class="chip '+(has?'ok':'warn')+'">'+(has?'Result in':'Pending')+'</span></span></div>'+
           '<div class="kv">'+item('Sent',fmtDate(e.date))+item('Result date',fmtDate(e.rdate))+item('Result',T(e.res),true)+'</div></div>';
       }
     });
-    out+='<button class="btn wide" data-act="add-ent" data-kind="cx" data-list="sepsis.'+c[0]+'">+ Add '+c[2]+' culture</button></section>';
+    if(isEd)out+='<button class="btn wide" data-act="add-ent" data-kind="cx" data-list="sepsis.'+c[0]+'">+ Add '+c[2]+' culture</button>';
+    out+='</section>';
   });
   var ab=p.abx||[];
   out+='<section class="card"><h2 class="sec"><span>Antibiotics used</span>'+(ab.length?'<span class="chip acc">'+ab.length+'</span>':'')+'</h2>';
   if(!ab.length)out+='<p class="none">No antibiotic recorded yet.</p>';
   ab.forEach(function(a,i){
     var base='abx.'+i,dc=dayCount(a);
-    if(ed[base]){
-      out+='<div class="ent"><div class="enthead"><span class="lbl">Antibiotic '+(i+1)+'<span class="chip acc" id="abxd-'+i+'"'+(dc?'':' hidden')+'>'+dc+'</span></span>'+doneBtn(base)+'</div>'+
+    if(isEd){
+      out+='<div class="ent"><div class="enthead"><span class="lbl">Antibiotic '+(i+1)+'<span class="chip acc" id="abxd-'+i+'"'+(dc?'':' hidden')+'>'+dc+'</span></span>'+rmBtn('abx',i)+'</div>'+
         inp(base+'.name','Antibiotic',{attrs:'dir="auto" autocomplete="off"'})+
         inp(base+'.dose','Dose / notes (optional)',{attrs:'dir="auto"'})+
         '<div class="g2">'+inp(base+'.start','Start date',{type:'date'})+inp(base+'.stop','Stop date',{type:'date'})+'</div></div>';
     }else{
-      out+='<div class="ent"><div class="enthead"><span class="lbl"><span dir="auto">'+h(T(a.name)||'Unnamed antibiotic')+'</span>'+(dc?'<span class="chip acc">'+dc+'</span>':'')+'</span><span class="acts">'+editBtn(base)+rmBtn('abx',i)+'</span></div>'+
+      out+='<div class="ent"><div class="enthead"><span class="lbl"><span dir="auto">'+h(T(a.name)||'Unnamed antibiotic')+'</span>'+(dc?'<span class="chip acc">'+dc+'</span>':'')+'</span></div>'+
         '<div class="kv">'+item('Dose / notes',T(a.dose),true)+item('Started',fmtDate(a.start))+item('Stopped',fmtDate(a.stop))+'</div></div>';
     }
   });
-  out+='<button class="btn wide" data-act="add-ent" data-kind="abx" data-list="abx">+ Add antibiotic</button></section>';
+  if(isEd)out+='<button class="btn wide" data-act="add-ent" data-kind="abx" data-list="abx">+ Add antibiotic</button>';
+  out+='</section>';
+  if(isEd)out+=doneBtn('pg.sep',true);
   return out;
 }
 
 /* ---------- plan ---------- */
 function tabPlan(p){
-  if(ed.plan){
-    return '<section class="card"><h2 class="sec"><span>Our plan</span>'+doneBtn('plan')+'</h2><div class="stack">'+
+  var isEd=!!ed['pg.plan'];
+  var out=editBar('pg.plan',isEd?'Editing our plan':'Our plan',isEd);
+  if(isEd){
+    return out+'<section class="card"><div class="stack">'+
       '<div><div class="lbl" style="margin-bottom:6px">Add a heading</div><div class="qs">'+SYS.map(function(x){return '<button type="button" class="q" data-act="ins" data-target="plan-ta" data-ins="'+x+'">'+x+'</button>'}).join('')+'</div></div>'+
       area('plan','Plan',10,'plan-ta')+
-      '<p class="none" style="margin:0">Last edited: <span id="planat">'+(p.planAt?fmtAt(p.planAt):'not yet')+'</span></p></div></section>';
+      '<p class="none" style="margin:0">Last edited: <span id="planat">'+(p.planAt?fmtAt(p.planAt):'not yet')+'</span></p></div></section>'+doneBtn('pg.plan',true);
   }
   var has=T(p.plan);
-  return '<section class="card"><h2 class="sec"><span>Our plan</span>'+(has?editBtn('plan'):'')+'</h2>'+
-    (has?'<div class="val" dir="auto">'+h(T(p.plan))+'</div><p class="none" style="margin:12px 0 0">Last edited: '+(p.planAt?fmtAt(p.planAt):'not recorded')+'</p>'
-        :'<p class="none">No plan written yet.</p><button class="btn wide" data-act="edit" data-ed="plan">+ Write the plan</button>')+
-  '</section>';
+  return out+'<section class="card">'+(has?'<div class="val" dir="auto">'+h(T(p.plan))+'</div><p class="none" style="margin:12px 0 0">Last edited: '+(p.planAt?fmtAt(p.planAt):'not recorded')+'</p>'
+        :'<p class="none" style="margin:0">No plan written yet. Tap Edit to write it.</p>')+'</section>';
 }
 
 function pagePatient(){
@@ -634,7 +651,7 @@ function pagePatient(){
   function tb(id,l){return '<button class="tab" role="tab" data-act="tab" data-tab="'+id+'" aria-selected="'+(tab===id)+'">'+l+'</button>'}
   return '<div class="top"><div class="wrap bar-in"><a class="btn ghost" href="#beds" aria-label="Back to beds">‹ Beds</a><h1 id="ttl" dir="auto">'+h(ttl(p))+'</h1><span class="saved" id="sv">Saved</span></div>'+
     '<div class="wrap tabs" role="tablist">'+tb('adm','Admission')+tb('proc','Procedures')+tb('daily','Daily')+tb('inv','Investigations')+tb('sep','Septic &amp; AB')+tb('plan','Our Plan')+'</div></div>'+
-    '<main class="wrap page">'+body+'</main>';
+    '<main class="wrap page">'+body+'<p class="foot" style="text-align:center">Swipe left or right to change page</p></main>';
 }
 
 function pageBackup(){
@@ -927,6 +944,34 @@ app.addEventListener('change',function(ev){
   },function(){rm.textContent='The file could not be read.'});
   el.value='';
 });
+
+/* ---------- swipe left / right to change page ---------- */
+var TABS=['adm','proc','daily','inv','sep','plan'];
+function goTab(dir){
+  if(view!=='patient')return;
+  var i=TABS.indexOf(tab)+dir;
+  if(i<0||i>=TABS.length)return;
+  tab=TABS[i];confirmDel=false;render();window.scrollTo(0,0);
+  var m=app.querySelector('main');
+  if(m&&m.animate&&!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches))
+    m.animate([{transform:'translateX('+(dir>0?28:-28)+'px)',opacity:.35},{transform:'none',opacity:1}],{duration:200,easing:'ease-out'});
+}
+var tsX=0,tsY=0,tsT=0,tsOk=false;
+document.addEventListener('touchstart',function(ev){
+  tsOk=false;
+  if(view!=='patient'||ev.touches.length!==1||!lb.hidden||!sheet.hidden)return;
+  var x=ev.touches[0].clientX,y=ev.touches[0].clientY,w=window.innerWidth,t=ev.target;
+  if(x<24||x>w-24)return;
+  if(t.closest&&t.closest('textarea,input,select,.top,.dock,#lb,#sheet'))return;
+  tsOk=true;tsX=x;tsY=y;tsT=Date.now();
+},{passive:true});
+document.addEventListener('touchend',function(ev){
+  if(!tsOk)return;
+  tsOk=false;
+  var c=ev.changedTouches[0],dx=c.clientX-tsX,dy=c.clientY-tsY;
+  if(Math.abs(dx)<70||Math.abs(dx)<Math.abs(dy)*1.6||Date.now()-tsT>700)return;
+  goTab(dx<0?1:-1);
+},{passive:true});
 
 /* ---------- start ---------- */
 loadUI();applyUI();
